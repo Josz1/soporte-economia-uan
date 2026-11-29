@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1e3a8a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Soporte UAN" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="assets/logo-uan.png" />
+  <link rel="apple-touch-icon" href="assets/icon-512-maskable.png" />
+  <title>Soporte Técnico UAN · Unidad Académica de Economía</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=45" />
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <!-- PANTALLA DE BIENVENIDA SUAVE AL ABRIR LA APP -->
+  <div id="app-splash" class="app-splash" aria-hidden="true">
+    <div class="app-splash-inner">
+      <div class="app-splash-logos">
+        <img src="assets/logo-uan.png" alt="UAN" />
+        <img src="assets/logo-economia.png" alt="Economía" />
+      </div>
+      <h2>Soporte UAN</h2>
+      <p>Unidad Académica de Economía</p>
+      <div class="app-splash-bar"><span></span></div>
+    </div>
+  </div>
+  <!-- PANTALLA DE INICIO DE SESIÓN -->
+  <section id="login-screen" class="login-screen">
+    <div class="login-card">
+      <div class="login-logos">
+        <img src="assets/logo-uan.png" alt="Escudo Universidad Autónoma de Nayarit" class="logo-img" />
+        <img src="assets/logo-economia.png" alt="Escudo Unidad Académica de Economía" class="logo-img" />
+      </div>
+      <div class="login-header">
+        <span class="badge-institucional">Unidad Académica de Economía</span>
+        <h1>Gestión de Incidencias Técnicas</h1>
+      </div>
+
+      <div id="auth-error" class="alert-box alert-danger hidden" style="margin-bottom:12px;"></div>
+
+      <form id="login-form" class="form-stack">
+        <div class="form-group">
+          <label for="login-email">Correo institucional o matrícula</label>
+          <input type="text" id="login-email" placeholder="22013190@uan.edu.mx o 22013190" required autocomplete="username" />
+        </div>
+        <div id="admin-pin-group" class="form-group hidden">
+          <label for="login-pin">PIN de seguridad de Administrador *</label>
+          <input type="password" id="login-pin" placeholder="Ingresa tu PIN administrativo" inputmode="numeric" autocomplete="current-password" />
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <small style="font-size:0.78rem;color:#475569;">Cuenta administrativa protegida.</small>
+            <button type="button" id="btn-open-recover-pin" style="background:none;border:none;color:#1e3a8a;font-size:0.78rem;font-weight:700;cursor:pointer;padding:0;">¿Olvidaste tu PIN?</button>
+          </div>
+        </div>
+        <p style="font-size:0.83rem;color:#475569;line-height:1.4;">
+          Ingresa directamente con tu correo institucional (<strong>@uan.edu.mx</strong>) o matrícula activa. Si aún no tienes acceso, solicítalo en soporte técnico.
+        </p>
+        <button type="submit" class="btn btn-primary btn-block">Ingresar al sistema</button>
+        <button type="button" id="btn-install-login" class="btn btn-outline btn-block hidden">
+          Instalar como aplicación en este equipo
+        </button>
+      </form>
+
+      <div id="login-db-status" class="db-status" title="Estado de conexión">
+        <span class="status-dot connecting"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- APLICACIÓN PRINCIPAL -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- BARRA SUPERIOR -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <img src="assets/logo-economia.png" alt="Economía UAN" class="brand-logo" />
+          <div class="brand-text">
+            <strong>Soporte UAN</strong>
+            <span>Unidad Académica de Economía</span>
+          </div>
+        </div>
+
+        <!-- NAVEGACIÓN ESCRITORIO -->
+        <nav class="desktop-nav" aria-label="Navegación principal">
+          <button class="nav-btn active" data-tab="tickets">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            <span>Tickets</span>
+          </button>
+          <button class="nav-btn admin-only hidden" data-tab="detallados">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+            <span>Tickets Detallados</span>
+          </button>
+          <button class="nav-btn admin-only hidden" data-tab="usuarios">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span>Usuarios</span>
+          </button>
+          <button class="nav-btn" data-tab="aulas">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg>
+            <span>Aulas</span>
+          </button>
+        </nav>
+
+        <!-- PERFIL Y ESTADO -->
+        <div class="topbar-actions">
+          <button id="btn-topbar-notify" class="notify-bell-btn" type="button" title="Activar notificaciones y vibración de nuevos reportes" aria-label="Notificaciones">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span id="notify-bell-dot" class="notify-bell-dot"></span>
+          </button>
+          <button id="btn-install-app" class="install-pill hidden" type="button" title="Instalar como aplicación de escritorio o móvil">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Instalar App</span>
+          </button>
+          <div id="app-db-badge" class="db-pill" title="Estado de la base de datos">
+            <span class="status-dot connecting"></span>
+            <span class="db-pill-text">Firebase</span>
+          </div>
+          <button id="btn-profile-menu" class="profile-chip" type="button" aria-label="Perfil de usuario">
+            <span id="profile-avatar" class="avatar-sm">U</span>
+            <span class="profile-info-mini">
+              <strong id="profile-name-short">Usuario</strong>
+              <small id="profile-role-short">Usuario</small>
+            </span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main class="main-content">
+      <!-- PESTAÑA 1: TICKETS (GALERÍA) -->
+      <section id="tab-tickets" class="tab-panel active">
+        <div class="section-header">
+          <div>
+            <h2>Tickets de Incidencias</h2>
+            <p class="section-subtitle">Reportes activos de proyectores, computadoras y red en aulas</p>
+          </div>
+          <button id="btn-open-new-ticket" class="btn btn-primary" type="button">
+            + Agregar reporte
+          </button>
+        </div>
+
+        <div class="toolbar toolbar-wrap">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="search-tickets" placeholder="Buscar por folio, aula, equipo (ej. proyector) o descripción..." />
+          </div>
+          <button type="button" id="btn-filter-mine" class="btn btn-outline btn-toggle" aria-pressed="false">
+            Mis reportes
+          </button>
+        </div>
+
+        <div id="tickets-grid" class="tickets-grid"></div>
+        <div id="tickets-empty" class="empty-state hidden">
+          <p>No se encontraron reportes activos con ese criterio.</p>
+        </div>
+      </section>
+
+      <!-- PESTAÑA 2: TICKETS DETALLADOS (SOLO ADMIN) -->
+      <section id="tab-detallados" class="tab-panel">
+        <div class="section-header">
+          <div>
+            <h2>Panel de Tickets Detallados</h2>
+            <p class="section-subtitle">Vista tabular completa, filtros y exportación para análisis estadístico</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="btn-print-summary" class="btn btn-outline" type="button">
+              Resumen PDF
+            </button>
+            <button id="btn-export-csv" class="btn btn-success" type="button">
+              Exportar a CSV (Excel)
+            </button>
+          </div>
+        </div>
+
+        <div class="metrics-row" id="admin-metrics">
+          <div class="metric-card">
+            <span class="metric-label">Reportes activos</span>
+            <strong id="m-total" class="metric-value">0</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Pendientes</span>
+            <strong id="m-pendientes" class="metric-value text-amber">0</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">En Proceso</span>
+            <strong id="m-proceso" class="metric-value text-blue">0</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Completados</span>
+            <strong id="m-completados" class="metric-value text-green">0</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Tiempo promedio</span>
+            <strong id="m-promedio" class="metric-value">—</strong>
+          </div>
+        </div>
+
+        <div class="charts-row" id="admin-charts">
+          <div class="chart-card">
+            <div class="chart-card-head">
+              <h4>Fallas por tipo de equipo</h4>
+              <span class="chart-sub">Distribución en vivo</span>
+            </div>
+            <div id="chart-equipos" class="bar-chart"></div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-card-head">
+              <h4>Salones con más reportes</h4>
+            </div>
+            <div id="chart-aulas" class="bar-chart"></div>
+          </div>
+        </div>
+
+        <div class="toolbar toolbar-wrap">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="search-detallados" placeholder="Buscar en tabla detallada..." />
+          </div>
+          <select id="filter-fecha" class="filter-select" aria-label="Filtrar por periodo">
+            <option value="todo">Periodo: Todo</option>
+            <option value="hoy">Periodo: Hoy</option>
+            <option value="semana">Periodo: Esta semana</option>
+            <option value="mes">Periodo: Este mes</option>
+          </select>
+          <select id="filter-estatus" class="filter-select" aria-label="Filtrar por estatus">
+            <option value="Todos">Estatus: Todos</option>
+            <option value="Pendiente">Pendiente</option>
+            <option value="En Proceso">En Proceso</option>
+            <option value="Completado">Completado</option>
+          </select>
+          <select id="filter-equipo" class="filter-select" aria-label="Filtrar por equipo">
+            <option value="Todos">Equipo: Todos</option>
+            <option value="Proyector">Proyector</option>
+            <option value="Computadora">Computadora</option>
+            <option value="Internet">Internet</option>
+            <option value="Impresora">Impresora</option>
+            <option value="Otro equipo">Otro equipo</option>
+          </select>
+          <select id="sort-detallados" class="filter-select" aria-label="Ordenar tickets">
+            <option value="recientes">Orden: Más recientes</option>
+            <option value="prioridad">Orden: Prioridad (Alta primero)</option>
+            <option value="ruta">Orden: Ruta por Edificio + Prioridad</option>
+          </select>
+          <button type="button" id="btn-toggle-deleted" class="btn btn-outline btn-toggle" aria-pressed="false">
+            Ver eliminados
+          </button>
+        </div>
+
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Folio</th>
+                <th>Edificio / Aula</th>
+                <th>Prioridad</th>
+                <th>Equipo</th>
+                <th>Descripción</th>
+                <th>Reportador</th>
+                <th>Estatus</th>
+                <th>Técnico</th>
+                <th>Fecha y hora</th>
+                <th>Atención (min)</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="detallados-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- PESTAÑA 3: USUARIOS (SOLO ADMIN) -->
+      <section id="tab-usuarios" class="tab-panel">
+        <div class="section-header">
+          <div>
+            <h2>Directorio y Gestión de Usuarios</h2>
+            <p class="section-subtitle">Control de cuentas institucionales, alta masiva por Excel y asignación de roles</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="btn-open-import-excel" class="btn btn-success" type="button">
+              Importar Excel / CSV
+            </button>
+            <button id="btn-open-new-user" class="btn btn-primary" type="button">
+              + Agregar usuario
+            </button>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="search-usuarios" placeholder="Buscar por nombre, correo o rol..." />
+          </div>
+        </div>
+
+        <div id="usuarios-list" class="list-stack"></div>
+      </section>
+
+      <!-- PESTAÑA 4: AULAS -->
+      <section id="tab-aulas" class="tab-panel">
+        <div class="section-header">
+          <div>
+            <h2>Directorio de Aulas y Espacios</h2>
+            <p class="section-subtitle">Edificio 1, Edificio 2 y Edificio Administrativo · Unidad Académica de Economía</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;" class="admin-only hidden">
+            <button id="btn-seed-aulas" class="btn btn-outline" type="button">
+              Cargar catálogo oficial
+            </button>
+            <button id="btn-open-new-aula" class="btn btn-primary" type="button">
+              + Agregar aula
+            </button>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="search-aulas" placeholder="Buscar por nombre de salón o edificio..." />
+          </div>
+        </div>
+
+        <div id="aulas-list" class="aulas-grouped"></div>
+      </section>
+    </main>
+
+    <!-- NAVEGACIÓN INFERIOR MÓVIL -->
+    <nav class="mobile-nav" aria-label="Navegación móvil">
+      <button class="nav-btn active" data-tab="tickets">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <span>Tickets</span>
+      </button>
+      <button class="nav-btn admin-only hidden" data-tab="detallados">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+        <span>Tabla</span>
+      </button>
+      <button class="nav-btn admin-only hidden" data-tab="usuarios">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+        <span>Usuarios</span>
+      </button>
+      <button class="nav-btn" data-tab="aulas">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/></svg>
+        <span>Aulas</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL: NUEVO / EDITAR TICKET -->
+  <div id="modal-ticket-form" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="ticket-form-title">Nuevo Reporte de Falla</h3>
+        <button class="icon-close" data-close="modal-ticket-form" aria-label="Cerrar">&times;</button>
+      </div>
+      <form id="ticket-form" class="form-stack">
+        <input type="hidden" id="ticket-edit-id" />
+        <div id="qr-location-banner" class="classify-hint hidden" style="margin-bottom:2px;font-weight:700;"></div>
+        <div id="duplicate-alert" class="alert-box alert-danger hidden"></div>
+
+        <div class="form-group">
+          <label for="ticket-aula-search">Aula o espacio afectado *</label>
+          <div class="aula-combo">
+            <input type="text" id="ticket-aula-search" placeholder="Escribe para buscar (ej. Eco 2, Lab 1, Taller, Piso 2...)" required autocomplete="off" />
+            <input type="hidden" id="ticket-aula" />
+            <div id="ticket-aula-suggestions" class="aula-suggestions hidden"></div>
+          </div>
+        </div>
+
+        <div id="ticket-cubiculo-group" class="form-group hidden">
+          <label for="ticket-cubiculo-num">Número de cubículo *</label>
+          <input type="number" id="ticket-cubiculo-num" min="1" max="28" placeholder="Ej. 14" inputmode="numeric" />
+        </div>
+
+        <div class="form-group">
+          <label for="ticket-equipo-input">Equipo con falla *</label>
+          <div class="quick-chips" role="group" aria-label="Equipos más comunes">
+            <button type="button" class="chip-btn" data-equip="Proyector">Proyector</button>
+            <button type="button" class="chip-btn" data-equip="Computadora">Computadora</button>
+            <button type="button" class="chip-btn" data-equip="Internet">Internet</button>
+            <button type="button" class="chip-btn" data-equip="Impresora">Impresora</button>
+          </div>
+          <input type="text" id="ticket-equipo-input" placeholder="Toca una opción arriba o escribe el equipo (ej. Cable HDMI, Bocinas...)" required autocomplete="off" />
+          <div id="auto-classify-hint" class="classify-hint hidden"></div>
+        </div>
+
+        <div id="ticket-pc-id-group" class="form-group hidden">
+          <label id="ticket-pc-id-label" for="ticket-pc-id">Número de computadora (etiqueta al lado del equipo) *</label>
+          <div class="quick-chips" role="group" aria-label="Ubicación rápida de computadora">
+            <button type="button" class="chip-btn chip-pc" data-pc="Docente (escritorio)">Escritorio del docente</button>
+          </div>
+          <input type="text" id="ticket-pc-id" placeholder="Escribe el número que tiene la PC al lado (ej. 12)" autocomplete="off" />
+        </div>
+
+        <div class="form-group">
+          <label for="ticket-descripcion">Descripción breve del problema *</label>
+          <textarea id="ticket-descripcion" rows="3" placeholder="Ej. El proyector no enciende o no recibe señal del cable HDMI" required></textarea>
+          <div id="auto-priority-hint" class="priority-hint hidden"></div>
+        </div>
+
+        <div class="form-group">
+          <label for="ticket-foto">Fotografía de evidencia (opcional)</label>
+          <input type="file" id="ticket-foto" accept="image/*" />
+          <div id="ticket-foto-preview" class="photo-preview hidden"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modal-ticket-form">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-ticket">Enviar reporte</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: DETALLE DEL TICKET -->
+  <div id="modal-ticket-detail" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="detail-folio">TIC-001</h3>
+          <span id="detail-status-badge" class="status-badge">Pendiente</span>
+        </div>
+        <button class="icon-close" data-close="modal-ticket-detail" aria-label="Cerrar">&times;</button>
+      </div>
+      <div id="detail-body" class="detail-body"></div>
+      <div id="detail-actions" class="detail-actions"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: NUEVO / EDITAR USUARIO -->
+  <div id="modal-user-form" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="user-form-title">Agregar Usuario</h3>
+        <button class="icon-close" data-close="modal-user-form" aria-label="Cerrar">&times;</button>
+      </div>
+      <form id="user-form" class="form-stack">
+        <input type="hidden" id="user-edit-id" />
+        <div class="form-group">
+          <label for="user-nombre">Nombre completo *</label>
+          <input type="text" id="user-nombre" required placeholder="Ej. María López" />
+        </div>
+        <div class="form-group">
+          <label for="user-correo">Matrícula o correo institucional *</label>
+          <input type="text" id="user-correo" required placeholder="Ej. 22013190 (se agrega @uan.edu.mx)" autocomplete="off" />
+        </div>
+        <div class="form-group">
+          <label for="user-rol">Rol de acceso *</label>
+          <select id="user-rol" required>
+            <option value="Usuario">Usuario</option>
+            <option value="Administrador">Administrador</option>
+          </select>
+        </div>
+        <div id="user-pin-group" class="form-group hidden">
+          <label for="user-pin">PIN inicial (solo al crear nuevo Administrador)</label>
+          <input type="password" id="user-pin" inputmode="numeric" minlength="4" maxlength="8" placeholder="Por defecto 2026 (el admin podrá cambiarlo en su perfil)" autocomplete="off" />
+        </div>
+        <div class="modal-footer" style="justify-content:space-between;align-items:center;">
+          <button type="button" id="btn-delete-user-modal" class="btn btn-danger btn-sm hidden">Eliminar cuenta</button>
+          <div style="display:flex;gap:8px;margin-left:auto;">
+            <button type="button" class="btn btn-outline" data-close="modal-user-form">Cancelar</button>
+            <button type="submit" class="btn btn-primary">Guardar usuario</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: NUEVA / EDITAR AULA -->
+  <div id="modal-aula-form" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="aula-form-title">Agregar Aula</h3>
+        <button class="icon-close" data-close="modal-aula-form" aria-label="Cerrar">&times;</button>
+      </div>
+      <form id="aula-form" class="form-stack">
+        <input type="hidden" id="aula-edit-id" />
+        <div class="form-group">
+          <label for="aula-nombre">Nombre del aula o laboratorio *</label>
+          <input type="text" id="aula-nombre" required placeholder="Ej. Eco 10 o Lab 3" />
+        </div>
+        <div class="form-group">
+          <label for="aula-edificio">Edificio *</label>
+          <select id="aula-edificio" required>
+            <option value="Edificio 1">Edificio 1</option>
+            <option value="Edificio 2">Edificio 2</option>
+            <option value="Edificio Administrativo">Edificio Administrativo</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="aula-piso">Piso *</label>
+          <select id="aula-piso" required>
+            <option value="Piso 1">Piso 1</option>
+            <option value="Piso 2">Piso 2</option>
+            <option value="Piso 3">Piso 3</option>
+          </select>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modal-aula-form">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar aula</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: IMPORTAR ALUMNOS DESDE EXCEL / CSV -->
+  <div id="modal-import-excel" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3>Alta Masiva de Estudiantes (Excel / CSV)</h3>
+        <button class="icon-close" data-close="modal-import-excel" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="form-stack">
+        <p style="font-size:0.88rem;color:#475569;">
+          Sube un archivo de Excel (<strong>.xlsx</strong>, <strong>.xls</strong>) o <strong>.csv</strong> con las matrículas de los estudiantes activos (y opcionalmente sus nombres). El sistema generará automáticamente su correo institucional (ej. <strong>22013190@uan.edu.mx</strong>) para que puedan entrar directo sin registrarse.
+        </p>
+
+        <div class="form-group">
+          <label for="excel-file-input">Seleccionar archivo de Excel o CSV</label>
+          <input type="file" id="excel-file-input" accept=".xlsx,.xls,.csv" />
+        </div>
+
+        <div id="import-preview-box" class="hidden" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;">
+          <p id="import-summary" style="font-size:0.9rem;font-weight:700;color:#1e3a8a;margin-bottom:8px;"></p>
+          <div id="import-preview-list" style="max-height:170px;overflow-y:auto;font-size:0.83rem;color:#334155;"></div>
+        </div>
+
+        <div class="modal-footer" style="justify-content:space-between;align-items:center;flex-wrap:wrap;">
+          <button type="button" id="btn-download-template" class="btn btn-outline btn-sm">Descargar plantilla de ejemplo</button>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn btn-outline" data-close="modal-import-excel">Cancelar</button>
+            <button type="button" id="btn-confirm-import" class="btn btn-success" disabled>Dar de alta estudiantes</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PERFIL / CERRAR SESIÓN -->
+  <div id="modal-profile" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3>Mi Perfil</h3>
+        <button class="icon-close" data-close="modal-profile" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="profile-modal-body">
+        <div id="profile-modal-avatar" class="avatar-lg">U</div>
+        <h4 id="profile-modal-name">Usuario</h4>
+        <p id="profile-modal-email">usuario@uan.edu.mx</p>
+        <span id="profile-modal-role" class="role-pill">USUARIO</span>
+        <div id="admin-notify-box" class="admin-notify-box hidden">
+          <p id="notify-box-label">Notificaciones en este dispositivo</p>
+          <button type="button" id="btn-toggle-notify" class="btn btn-outline btn-sm btn-block">
+            Activar alertas en este teléfono
+          </button>
+          <div id="admin-pin-profile-box" class="form-group admin-only hidden" style="text-align:left;margin-top:8px;">
+            <label for="profile-admin-pin" style="font-size:0.8rem;">Cambiar mi PIN de Administrador</label>
+            <div style="display:flex;gap:6px;">
+              <input type="password" id="profile-admin-pin" inputmode="numeric" minlength="4" maxlength="8" placeholder="Nuevo PIN (4-8 dígitos)" style="padding:7px 10px;font-size:0.86rem;" autocomplete="new-password" />
+              <button type="button" id="btn-save-my-pin" class="btn btn-primary btn-sm">Guardar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close="modal-profile">Cerrar</button>
+        <button type="button" id="btn-logout" class="btn btn-danger">Cerrar sesión</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CÓDIGO QR DEL AULA -->
+  <div id="modal-aula-qr" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <div>
+          <h3 id="qr-aula-title">Código QR · Eco 1</h3>
+          <p id="qr-aula-sub" style="font-size:0.82rem;color:#475569;">Edificio 1 · Piso 2</p>
+        </div>
+        <button class="icon-close" data-close="modal-aula-qr" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="qr-box">
+        <img id="qr-image" src="" alt="Código QR del aula" />
+        <p class="qr-caption">Escanea este código para reportar una falla en este salón en segundos.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close="modal-aula-qr">Cerrar</button>
+        <button type="button" id="btn-print-qr" class="btn btn-primary">Imprimir cartel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRMACIÓN PERSONALIZADA -->
+  <div id="modal-confirm" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3 id="confirm-title">Confirmar acción</h3>
+        <button class="icon-close" id="confirm-close-x" aria-label="Cerrar">&times;</button>
+      </div>
+      <p id="confirm-message" style="font-size:0.93rem;color:#334155;line-height:1.5;margin-bottom:18px;"></p>
+      <div class="modal-footer">
+        <button type="button" id="confirm-cancel-btn" class="btn btn-outline">Cancelar</button>
+        <button type="button" id="confirm-ok-btn" class="btn btn-danger">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: RECUPERACIÓN DE PIN EN 2 PASOS -->
+  <div id="modal-recover-pin" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3>Recuperar PIN (2 pasos)</h3>
+        <button class="icon-close" data-close="modal-recover-pin" aria-label="Cerrar">&times;</button>
+      </div>
+      <div id="recover-error" class="alert-box alert-danger hidden" style="margin-bottom:12px;"></div>
+
+      <!-- Paso 1: Verificar identidad -->
+      <form id="recover-step1-form" class="form-stack">
+        <p style="font-size:0.84rem;color:#475569;"><strong>Paso 1 de 2:</strong> Confirma tu correo institucional y tu nombre completo registrado para generar un código de verificación.</p>
+        <div class="form-group">
+          <label for="rec-email">Correo institucional</label>
+          <input type="email" id="rec-email" required placeholder="22013190@uan.edu.mx" />
+        </div>
+        <div class="form-group">
+          <label for="rec-name">Nombre completo registrado</label>
+          <input type="text" id="rec-name" required placeholder="Ej. Josseph Paredes" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modal-recover-pin">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Generar código</button>
+        </div>
+      </form>
+
+      <!-- Paso 2: Validar código temporal y asignar nuevo PIN -->
+      <form id="recover-step2-form" class="form-stack hidden">
+        <p style="font-size:0.84rem;color:#475569;"><strong>Paso 2 de 2:</strong> Ingresa el código de verificación de 6 dígitos y define tu nuevo PIN.</p>
+        <div id="rec-code-banner" style="background:#dbeafe;color:#1e3a8a;padding:10px;border-radius:8px;text-align:center;font-weight:700;letter-spacing:2px;font-size:1.05rem;"></div>
+        <div class="form-group">
+          <label for="rec-code-input">Código de verificación (6 dígitos) *</label>
+          <input type="text" id="rec-code-input" inputmode="numeric" maxlength="6" required placeholder="000000" />
+        </div>
+        <div class="form-group">
+          <label for="rec-new-pin">Nuevo PIN de Administrador (4 a 8 dígitos) *</label>
+          <input type="password" id="rec-new-pin" inputmode="numeric" minlength="4" maxlength="8" required placeholder="Nuevo PIN" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modal-recover-pin">Cancelar</button>
+          <button type="submit" class="btn btn-success">Restablecer PIN</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- OVERLAY DE ANIMACIÓN DE ENVÍO EXITOSO -->
+  <div id="modal-send-success" class="success-overlay hidden" role="status" aria-live="polite">
+    <div class="success-card">
+      <div class="success-icon-wrap" aria-hidden="true">
+        <span class="success-ring"></span>
+        <span class="sparkle-dot sp-1"></span>
+        <span class="sparkle-dot sp-2"></span>
+        <span class="sparkle-dot sp-3"></span>
+        <span class="sparkle-dot sp-4"></span>
+        <span class="sparkle-dot sp-5"></span>
+        <span class="sparkle-dot sp-6"></span>
+        <span class="sparkle-dot sp-7"></span>
+        <span class="sparkle-dot sp-8"></span>
+        <svg class="success-check-svg" viewBox="0 0 64 64">
+          <circle class="success-check-circle" cx="32" cy="32" r="28" fill="none" />
+          <path class="success-check-mark" fill="none" d="M20 33.5l8.2 8.2L44.5 24.5" />
+        </svg>
+      </div>
+      <h3 class="success-title">¡Reporte enviado!</h3>
+      <p id="success-sub" class="success-sub">Tu incidencia fue registrada correctamente.</p>
+      <div id="success-pill" class="success-pill">TIC-001</div>
+    </div>
+  </div>
+
+  <!-- NOTIFICACIÓN TOAST -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="app.js?v=45"></script>
+</body>
+</html>

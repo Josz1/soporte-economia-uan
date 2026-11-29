@@ -1,0 +1,25 @@
+{
+  "name": "Soporte Técnico UAN · Unidad Académica de Economía",
+  "short_name": "Soporte UAN",
+  "description": "Sistema web de gestión de incidencias técnicas en aulas de la Unidad Académica de Economía, UAN.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#1e3a8a",
+  "theme_color": "#1e3a8a",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "assets/icon-512-any.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
