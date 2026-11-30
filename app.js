@@ -83,6 +83,59 @@ const SEED_USUARIOS = [
 const ADMIN_PIN = "2026"; // PIN inicial por defecto para cuentas nuevas de Administrador
 const ALLOWED_DOMAIN = "@uan.edu.mx";
 const SESSION_KEY = "uan_active_user_v1";
+const LAST_EMAIL_KEY = "uan_last_email_v1";
+
+function setSessionCookie(name, value, maxAgeSec = 31536000) {
+  try {
+    const secure = location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${name}=${encodeURIComponent(value)}; Max-Age=${maxAgeSec}; Path=/; SameSite=Lax${secure}`;
+  } catch {}
+}
+
+function getSessionCookie(name) {
+  try {
+    const prefix = `${name}=`;
+    const parts = (document.cookie || "").split(";");
+    for (const part of parts) {
+      const trimmed = part.trim();
+      if (trimmed.startsWith(prefix)) {
+        return decodeURIComponent(trimmed.slice(prefix.length));
+      }
+    }
+  } catch {}
+  return "";
+}
+
+function savePersistentSession(userObj) {
+  if (!userObj) return;
+  const serialized = JSON.stringify(userObj);
+  try {
+    localStorage.setItem(SESSION_KEY, serialized);
+    if (userObj.correo) localStorage.setItem(LAST_EMAIL_KEY, userObj.correo);
+  } catch {}
+  setSessionCookie(SESSION_KEY, serialized, 31536000);
+  if (userObj.correo) setSessionCookie(LAST_EMAIL_KEY, userObj.correo, 31536000);
+}
+
+function loadPersistentSession() {
+  let raw = "";
+  try { raw = localStorage.getItem(SESSION_KEY) || ""; } catch {}
+  if (!raw) raw = getSessionCookie(SESSION_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.correo) {
+      savePersistentSession(parsed);
+      return parsed;
+    }
+  } catch {}
+  return null;
+}
+
+function clearPersistentSession() {
+  try { localStorage.removeItem(SESSION_KEY); } catch {}
+  setSessionCookie(SESSION_KEY, "", 0);
+}
 
 let db = null;
 let useFirebase = false;
@@ -772,8 +825,8 @@ async function initDatabase() {
         );
         if (liveMe) {
           currentUser = { ...currentUser, activo: liveMe.activo !== false, rol: liveMe.rol, nombre: liveMe.nombre };
-          localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
-        } else {
+          savePersistentSession(currentUser);
+        } else if (!snap.metadata?.fromCache) {
           logout();
           showAuthError("Tu cuenta fue dada de baja. Contacta al área de soporte técnico.");
           return;
@@ -920,7 +973,7 @@ function loginWith(inputVal, pinVal = "") {
   }
 
   currentUser = { ...existing };
-  localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+  savePersistentSession(currentUser);
   enterApp();
   if (ticketsInitialized) checkUnseenCompletedForUser(state.tickets);
 }
@@ -973,7 +1026,7 @@ function enterApp() {
 
 function logout() {
   currentUser = null;
-  localStorage.removeItem(SESSION_KEY);
+  clearPersistentSession();
   closeModal("modal-profile");
   $("admin-pin-group")?.classList.add("hidden");
   if ($("login-pin")) $("login-pin").value = "";
@@ -3048,14 +3101,13 @@ window.addEventListener("beforeinstallprompt", (e) => {
   $("btn-install-login")?.classList.remove("hidden");
 });
 
-const savedSession = localStorage.getItem(SESSION_KEY);
-if (savedSession) {
-  try {
-    currentUser = JSON.parse(savedSession);
-    enterApp();
-  } catch {
-    localStorage.removeItem(SESSION_KEY);
-  }
+const restoredUser = loadPersistentSession();
+if (restoredUser) {
+  currentUser = restoredUser;
+  enterApp();
+} else {
+  const lastMail = localStorage.getItem(LAST_EMAIL_KEY) || getSessionCookie(LAST_EMAIL_KEY);
+  if (lastMail && $("login-email")) $("login-email").value = lastMail;
 }
 
 initDatabase();
