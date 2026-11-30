@@ -213,26 +213,71 @@ function triggerPhoneVibration(pattern = [260, 100, 260, 100, 340]) {
   }
 }
 
+async function ensureActiveServiceWorker() {
+  if (!("serviceWorker" in navigator)) return null;
+  try {
+    let reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) {
+      reg = await navigator.serviceWorker.register("sw.js");
+    }
+    const ready = await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise((resolve) => setTimeout(() => resolve(reg), 4000))
+    ]);
+    return ready || reg;
+  } catch (e) {
+    console.warn("SW no disponible:", e);
+    return null;
+  }
+}
+
+function playSoftChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(1174.66, ctx.currentTime + 0.14);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.28);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.28);
+  } catch {}
+}
+
 async function sendBrowserNotification(title, body, tagKey = "") {
   triggerPhoneVibration([260, 100, 260, 100, 340]);
-  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  playSoftChime();
+  if (!("Notification" in window) || Notification.permission !== "granted") return false;
+  const opts = {
+    body,
+    icon: "/assets/icon-512-any.png",
+    badge: "/assets/logo-uan.png",
+    vibrate: [260, 100, 260, 100, 340],
+    renotify: true,
+    requireInteraction: true,
+    tag: tagKey || "soporte-uan-" + Date.now()
+  };
   try {
-    const reg = await navigator.serviceWorker?.getRegistration();
-    if (reg && reg.showNotification) {
-      await reg.showNotification(title, {
-        body,
-        icon: "assets/logo-uan.png",
-        badge: "assets/logo-uan.png",
-        vibrate: [260, 100, 260, 100, 340],
-        renotify: true,
-        requireInteraction: true,
-        tag: tagKey || "soporte-uan-" + Date.now()
-      });
-    } else {
-      new Notification(title, { body, icon: "assets/logo-uan.png" });
+    const reg = await ensureActiveServiceWorker();
+    if (reg && typeof reg.showNotification === "function") {
+      await reg.showNotification(title, opts);
+      return true;
     }
   } catch (e) {
+    console.warn("showNotification SW falló, intentando fallback:", e);
+  }
+  try {
+    new Notification(title, { body, icon: "/assets/icon-512-any.png" });
+    return true;
+  } catch (e) {
     console.warn("No se pudo mostrar notificación:", e);
+    return false;
   }
 }
 
@@ -2788,38 +2833,57 @@ function bindEvents() {
 
   const handleToggleNotify = async () => {
     if (!("Notification" in window)) {
-      showToast("Este navegador no soporta notificaciones");
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+      showToast(
+        isIOS
+          ? "En iPhone instala primero la app en Inicio (Compartir → Agregar a inicio) para activar notificaciones"
+          : "Este navegador no soporta notificaciones"
+      );
       return;
     }
     const isAdmin = currentUser && currentUser.rol === "Administrador";
     if (mobileAlertsEnabled && Notification.permission === "granted") {
       mobileAlertsEnabled = false;
       localStorage.setItem("uan_admin_mobile_alerts", "0");
+      setSessionCookie("uan_admin_mobile_alerts", "0", 31536000);
       updateNotifyButtonUI();
       showToast("Notificaciones desactivadas en este dispositivo");
       return;
     }
-    const perm = await Notification.requestPermission();
+    if (Notification.permission === "denied") {
+      showToast("Notificaciones bloqueadas: toca el candado 🔒 arriba → Permisos → Activar Notificaciones", true);
+      return;
+    }
+    let perm = Notification.permission;
+    if (perm !== "granted") {
+      try {
+        perm = await Notification.requestPermission();
+      } catch {
+        perm = await new Promise((resolve) => Notification.requestPermission(resolve));
+      }
+    }
     if (perm === "granted") {
+      await ensureActiveServiceWorker();
       mobileAlertsEnabled = true;
       localStorage.setItem("uan_admin_mobile_alerts", "1");
+      setSessionCookie("uan_admin_mobile_alerts", "1", 31536000);
       updateNotifyButtonUI();
-      showToast("Notificaciones y vibración activadas");
+      showToast("Notificaciones y vibración activadas correctamente");
       if (isAdmin) {
-        sendAdminPhoneNotification(
+        await sendAdminPhoneNotification(
           "Alertas activadas · Soporte UAN",
           "Tu teléfono vibrará y te avisará cada vez que llegue un reporte nuevo.",
           "test-notify-admin"
         );
       } else {
-        sendBrowserNotification(
+        await sendBrowserNotification(
           "Avisos activados · Soporte UAN",
           "Te notificaremos cuando tus reportes sean atendidos y completados.",
           "test-notify-user"
         );
       }
     } else {
-      showToast("Permiso de notificaciones denegado en el navegador");
+      showToast("Permiso de notificaciones no concedido. Puedes activarlo en el candado 🔒 del navegador.");
     }
   };
   $("btn-toggle-notify")?.addEventListener("click", handleToggleNotify);

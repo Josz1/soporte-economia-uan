@@ -1,4 +1,4 @@
-const CACHE_NAME = "soporte-uan-v46";
+const CACHE_NAME = "soporte-uan-v47";
 const STATIC_ASSETS = [
   "/",
   "/index.html",
